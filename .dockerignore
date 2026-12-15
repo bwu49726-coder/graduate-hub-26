@@ -1,0 +1,11 @@
+**
+!backend/
+!backend/pom.xml
+!backend/src/**
+!backend/target/graduate.jar
+!frontend/
+!frontend/src/**
+!frontend/public/**
+!frontend/*.json
+!frontend/index.html
+!frontend/vite.config.ts

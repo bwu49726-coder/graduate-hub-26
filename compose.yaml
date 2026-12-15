@@ -1,0 +1,37 @@
+name: yanzhou
+services:
+  db:
+    image: mysql:8.0.46
+    restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_DATABASE: graduate
+      MYSQL_USER: graduate
+      MYSQL_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?specify root password}
+      TZ: Asia/Shanghai
+    volumes:
+      - graduate-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  app:
+    build:
+      context: .
+      dockerfile: ${APP_DOCKERFILE:-Dockerfile}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["127.0.0.1:${PORT:-8260}:8080"]
+    environment:
+      TZ: Asia/Shanghai
+      DB_PASSWORD: ${DB_PASSWORD}
+      INITIAL_PASSWORD: ${INITIAL_PASSWORD:?specify initial password}
+      DEMO: ${DEMO:-false}
+      GATEWAY_URL: ${GATEWAY_URL:-}
+      GATEWAY_TOKEN: ${GATEWAY_TOKEN:-}
+volumes:
+  graduate-db:
