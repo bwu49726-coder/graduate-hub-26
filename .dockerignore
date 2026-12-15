@@ -4,8 +4,13 @@
 !backend/src/**
 !backend/target/graduate.jar
 !frontend/
+!frontend/.gitignore
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/playwright.config.ts
+!frontend/vite.config.ts
+!frontend/tsconfig.json
+!frontend/scripts/**
 !frontend/src/**
 !frontend/public/**
-!frontend/*.json
-!frontend/index.html
-!frontend/vite.config.ts

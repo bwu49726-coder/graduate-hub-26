@@ -1,0 +1,101 @@
+# 架构说明
+
+## 组织方式
+
+后端采用模块化单体与分层依赖，使用领域端口隔离数据库、密码算法和外部 HTTP 服务。Spring Boot 启动类仅负责应用启动，领域对象由配置层显式装配。
+
+```mermaid
+flowchart TD
+  HTTP["HTTP 控制器"] --> APP["应用服务与事务用例"]
+  APP --> DOMAIN["领域模型、权限策略、流程与业务规则"]
+  DOMAIN --> PORTS["仓储及外部能力接口"]
+  JDBC["JDBC 仓储实现"] -. "实现" .-> PORTS
+  GATEWAY["HTTP 网关与密码实现"] -. "实现" .-> PORTS
+  JDBC --> MYSQL["MySQL 8.0.46"]
+  CONFIG["Spring 依赖装配"] --> APP
+  CONFIG --> DOMAIN
+  CONFIG --> JDBC
+```
+
+## 后端职责
+
+| 位置 | 责任 | 主要入口 |
+| --- | --- | --- |
+| `api/controller` | HTTP 参数与响应转换 | AuthenticationController、RecordController、AttachmentController |
+| `api/security` | 从 HTTP 会话解析当前账号 | SessionAccountResolver |
+| `api/error` | 将业务异常转为一致的错误响应 | ApiExceptionHandler |
+| `application/command` | 明确输入契约 | RecordCommand、BatchCommand、UserCommand |
+| `application/dto` | 工作区及查询响应 | WorkspaceResponse、RecordView、ModuleView |
+| `application/service` | 权限上下文、事务和用例编排 | RecordCommandService、WorkspaceService、AccountService |
+| `domain/model` | 账号、业务记录、模块、字段、审计与附件模型 | Account、BusinessRecord、ModuleDefinition |
+| `domain/policy` | 可见范围、操作权限、公共业务约束 | RecordAccess、RecordValues、Checks |
+| `domain/service` | 表单校验、流程选择、业务联动、教务计算 | FormValidationPolicy、ApprovalRoutingPolicy、ApprovalEffects、WorkflowService、AcademicService |
+| `domain/service/rules` | 按业务分组维护的规则策略 | AdmissionsRules、EnrollmentRules、EducationRules、DegreeRules、FacultyRules、StudentAffairsRules、ConfigurationRules |
+| `domain/port` | 数据库及外部能力契约 | RecordRepository、AccountRepository、AttachmentRepository、ExchangeGateway |
+| `infrastructure/persistence` | 参数化 SQL、行映射与持久化实现 | JdbcRecordRepository 等六类仓储 |
+| `infrastructure/catalog` | 读取并校验业务目录 | ResourceCatalogRepository |
+| `infrastructure/serialization` | JSON 编解码 | JacksonDocumentCodec |
+| `infrastructure/security` | BCrypt 密码算法 | BCryptPasswordHasher |
+| `infrastructure/gateway` | 带超时与幂等键的外部 HTTP 请求 | HttpExchangeGateway |
+| `config` | 装配依赖、请求响应安全头 | DomainConfiguration、RequestSecurityFilter |
+| `bootstrap` | 空库账号与演示数据初始化 | DemoDataInitializer |
+
+## 记录提交路径
+
+1. `RecordController` 解析 `RecordCommand`，通过 `SessionAccountResolver` 获取账号。
+2. `RecordCommandService.execute` 开启事务、获得写锁、检查版本号，并按命令顺序加载权限上下文。
+3. `WorkflowService` 调用 `FormValidationPolicy` 检查字段、附件归属和枚举。
+4. `RecordBusinessPolicy` 将请求分派到对应的业务规则策略。
+5. `ApprovalRoutingPolicy` 根据账号、天数区间和开放时间确定审批步骤。
+6. 通过 `RecordOperations` 与仓储接口写入记录、操作历史和站内提醒。
+7. 审核结束时由 `ApprovalEffects` 执行学籍、宿舍、课程和其他业务联动。
+
+新增记录 ID 使用 JDBC 生成键返回。更新使用 `id + version` 校验并发修改。批量命令在同一事务内执行，失败会回滚本批记录与关联审计、消息。写操作目前使用管理员账号行进行全局串行化，以确保容量、流水和跨记录规则的一致性。数据库负载扩展时，需要根据业务资源进一步细分锁粒度。
+
+## 查询和数据权限
+
+`WorkspaceService` 生成明确的响应 DTO。`RecordAccess` 在服务端检查记录可见范围、导师关系、审核分工和字段权限。前端的导航显示依据返回权限生成，接口执行时会重新检查权限。
+
+原始教学评价通过服务端访问策略限制，教师获取课程汇总。成绩在发布前由授课教师和审核人员访问。证书发放状态通过服务端策略控制学生可见性。这些边界有独立领域测试。
+
+## 可配置业务与存储
+
+`catalog.txt` 定义业务模块的字段和默认流程。`BusinessRecord` 承载可配置字段，MySQL `records.content` 保存 JSON。账号、附件、审计、通知和流水使用独立表与仓储。各业务的专用约束位于规则策略中。
+
+当前保留统一记录数据库模型，支持已有数据与自定义字段。院校特有数据标准、业务查询规模、专业领域实体及其索引需要在实际数据和联调要求下继续完善。架构层的分离为后续替换仓储、细化业务实体和扩展查询提供明确边界。
+
+## 前端职责
+
+```text
+views / features / components
+       ↓
+services / router / utils
+       ↓
+stores / api / config
+       ↓
+types
+```
+
+- `api/http.ts` 统一 JSON 请求、二进制附件下载、超时和会话过期反馈。
+- `stores/workspace.ts` 保存工作区业务数据，提供按模块查询的派生状态。
+- `stores/ui.ts` 保存弹窗、选中项、提示和表单上下文。
+- `router/navigation.ts` 负责地址栏导航、权限入口和滚动位置。
+- `services/workspaceActions.ts` 编排写入、刷新、批量操作和撤销。
+- `services/documentExports.ts` 处理 CSV、Word、打印及材料归档。
+- `features/records` 维护可配置业务的列表、表单、审核详情和导入打印工具。
+- `views` 为首页、账号、消息、统计和课表提供独立页面入口。
+- `components` 放置跨页面复用的基础交互组件。
+
+## 扩展规则
+
+增加业务专有校验时，扩展 `domain/service/rules` 中对应策略，并在 `kinds()` 声明负责的业务。新增策略通过 `DomainConfiguration` 装配，重复业务注册会在启动时失败。
+
+增加基础设施能力时，在 `domain/port` 定义契约，在 `infrastructure` 编写实现。应用层使用端口接口。增加页面时，将契约放在 `types`，请求放在 `api`，页面及专用组件放在 `views` 或 `features`。
+
+## 自动约束
+
+`LayerDependencyTest` 使用 ArchUnit 检查领域层框架独立、应用层依赖方向、控制器访问边界、基础设施依赖方向及 JDBC 使用范围。
+
+`frontend/scripts/check-architecture.mjs` 使用 TypeScript 解析器检查前端相对导入、层间引用、统一请求入口和依赖循环。
+
+现有外部接口路径保持兼容，Playwright 使用独立数据库回归跨角色审批、选课、成绩、附件、批量回滚、快照和证书，以及桌面和手机页面。
