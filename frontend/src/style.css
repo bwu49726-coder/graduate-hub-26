@@ -627,6 +627,84 @@ main {
   display: grid;
   gap: 18px;
 }
+.setupPanel {
+  margin-bottom: 20px;
+  padding: 22px 24px;
+}
+.setupHeading {
+  align-items: flex-start;
+}
+.setupHeading h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 17px;
+}
+.setupHeading p {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.setupProgress {
+  flex: 0 0 auto;
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: var(--soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+}
+.setupGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+.setupStep {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 13px 14px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+.setupStep:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent);
+  background: var(--soft);
+}
+.setupState {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.setupCopy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.setupCopy strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+.setupCopy small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.setupArrow {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  color: var(--muted);
+}
+
 .metrics {
   grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
   margin: 20px 0;
@@ -1199,6 +1277,10 @@ pre {
   }
 }
 @media (max-width: 900px) {
+  .setupGrid {
+    grid-template-columns: 1fr;
+  }
+
   :root {
     --nav: 0px;
   }

@@ -15,6 +15,7 @@ import {
   ArrowRight,
   CheckCheck,
   Settings2,
+  Circle,
 } from "lucide-vue-next";
 import {
   ws,
@@ -152,6 +153,76 @@ const shortcuts: Record<string, string[]> = {
 const quick = computed(() =>
   shortcuts[who].filter((k) => mod(k) || nav.value.includes(k)),
 );
+const setupSteps = computed(() => {
+  if (who !== "A") return [];
+  const hasValidRecord = (kind: string) => get(kind).some(valid);
+  return [
+    {
+      key: "school",
+      title: "完善学校信息",
+      description: "维护学校名称、代码和招生联系方式。",
+      target: "school",
+      done: hasValidRecord("school"),
+    },
+    {
+      key: "semester",
+      title: "设置当前学期",
+      description: "供排课、选课与学籍业务使用。",
+      target: "semester",
+      done: get("semester").some(
+        (record) => valid(record) && record.data.状态 === "当前学期",
+      ),
+    },
+    {
+      key: "department",
+      title: "维护组织部门",
+      description: "录入学院和行政部门，关联专业及人员。",
+      target: "department",
+      done: hasValidRecord("department"),
+    },
+    {
+      key: "major",
+      title: "维护招生专业",
+      description: "建立专业目录，供学籍和招生信息选择。",
+      target: "major",
+      done: hasValidRecord("major"),
+    },
+    {
+      key: "facilities",
+      title: "完善校区与教学场地",
+      description: "录入校区、教学楼和可用教室。",
+      target: "campus",
+      done:
+        hasValidRecord("campus") &&
+        hasValidRecord("building") &&
+        hasValidRecord("room"),
+    },
+    {
+      key: "accounts",
+      title: "开通业务账号",
+      description: "按实际人员创建教师、学生、考生与专员账号。",
+      target: "users",
+      done: ws.value!.users.some((account) => account.login !== me.value.login),
+    },
+    {
+      key: "permissions",
+      title: "配置角色数据权限",
+      description: "明确各角色可查看和维护的业务范围。",
+      target: "access",
+      done: hasValidRecord("access"),
+    },
+    {
+      key: "workflow",
+      title: "配置审核流程",
+      description: "为需审批的业务设置审核人和办理顺序。",
+      target: "route",
+      done: hasValidRecord("route"),
+    },
+  ];
+});
+const incompleteSetupSteps = computed(() =>
+  setupSteps.value.filter((step) => !step.done),
+);
 </script>
 <template>
   <div class="hero">
@@ -168,6 +239,36 @@ const quick = computed(() =>
       </p>
     </div>
   </div>
+  <section
+    v-if="incompleteSetupSteps.length"
+    class="panel setupPanel"
+    aria-labelledby="setup-title"
+  >
+    <div class="heading setupHeading">
+      <div>
+        <h2 id="setup-title">系统基础设置</h2>
+        <p>按实际学校数据完成初始化，设置完成后清单会自动收起。</p>
+      </div>
+      <span class="setupProgress"
+        >{{ setupSteps.length - incompleteSetupSteps.length }}/{{ setupSteps.length }} 已完成</span
+      >
+    </div>
+    <div class="setupGrid">
+      <button
+        v-for="step in incompleteSetupSteps"
+        :key="step.key"
+        class="setupStep"
+        @click="go(step.target)"
+      >
+        <Circle class="setupState" />
+        <span class="setupCopy">
+          <strong>{{ step.title }}</strong>
+          <small>{{ step.description }}</small>
+        </span>
+        <ChevronRight class="setupArrow" />
+      </button>
+    </div>
+  </section>
   <div class="metrics">
     <button
       v-for="([k, t, n, ic], i) in cards.filter(
@@ -204,7 +305,12 @@ const quick = computed(() =>
         </button>
       </div>
       <div v-if="!shown.length" class="empty">
-        <CheckCheck />{{ reviewer ? "当前待办已处理完毕" : "还没有提交申请"
+        <CheckCheck />{{
+          reviewer
+            ? who === "A" && incompleteSetupSteps.length
+              ? "完成上方基础设置后，待审批事项会显示在这里。"
+              : "当前没有分配给您的待办事项。"
+            : "还没有提交申请。"
         }}<button v-if="!reviewer" @click="show('catalog')">浏览业务</button>
       </div>
       <button

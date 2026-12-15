@@ -44,7 +44,7 @@ $env:TEST_ACCOUNT_PASSWORD='<测试库初始密码>'
 npm --prefix frontend test
 ```
 
-首次测试前可用 `docker compose -p yanzhou-test up -d db` 创建测试库。更多分层说明、依赖方向及验收限制见 [架构说明](docs/ARCHITECTURE.md) 和 [验证记录](docs/VALIDATION.md)。业务界面仅呈现真实账号、业务记录与运行状态；测试数据只注入隔离的自动化测试库。
+首次测试前可用 `docker compose -p yanzhou-test up -d db` 创建测试库。业务覆盖、已验证状态和外部联调前置条件见 [PRD 追踪表](docs/PRD-TRACEABILITY.md)；架构与验证方法见 [架构说明](docs/ARCHITECTURE.md) 和 [验证记录](docs/VALIDATION.md)。业务界面仅呈现真实账号、业务记录与运行状态；测试数据只注入隔离的自动化测试库。
 
 ## 外部对接
 
