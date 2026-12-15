@@ -1,0 +1,16 @@
+*.xlsx
+*.docx
+request.md
+page rule.md
+.env*
+!.env.example
+.idea/
+.vscode/
+node_modules/
+target/
+dist/
+.local/
+*.log
+*.tsbuildinfo
+playwright-report/
+test-results/
