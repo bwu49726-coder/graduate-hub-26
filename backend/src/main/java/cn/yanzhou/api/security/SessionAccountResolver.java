@@ -1,19 +1,18 @@
 package cn.yanzhou.api.security;
 
-import cn.yanzhou.application.service.AccountService;
-import cn.yanzhou.domain.model.Account;
+import cn.yanzhou.application.port.in.SessionUseCase;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Component;
 
 @Component
 public class SessionAccountResolver {
-  private final AccountService accounts;
+  private final SessionUseCase accounts;
 
-  public SessionAccountResolver(AccountService accounts) {
+  public SessionAccountResolver(SessionUseCase accounts) {
     this.accounts = accounts;
   }
 
-  public Account require(HttpSession session) {
-    return accounts.current((String) session.getAttribute("user"));
+  public String require(HttpSession session) {
+    return accounts.loginName((String) session.getAttribute("user"));
   }
 }

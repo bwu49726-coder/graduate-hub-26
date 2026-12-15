@@ -19,6 +19,15 @@ class LayerDependencyTest {
           .resideInAnyPackage("java..", "cn.yanzhou.domain..");
 
   @ArchTest
+  static final ArchRule domainHasNoApplicationDependency =
+      noClasses()
+          .that()
+          .resideInAPackage("..domain..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("..application..");
+
+  @ArchTest
   static final ArchRule applicationHasNoAdapterDependency =
       noClasses()
           .that()
@@ -39,6 +48,52 @@ class LayerDependencyTest {
               "..domain.port..",
               "..domain.service..",
               "org.springframework.jdbc..");
+
+  @ArchTest
+  static final ArchRule apiDependsOnApplicationContractsNotDomainServices =
+      noClasses()
+          .that()
+          .resideInAPackage("..api.controller..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("..domain.service..");
+
+
+  @ArchTest
+  static final ArchRule controllersUseApplicationInputPorts =
+      noClasses()
+          .that()
+          .resideInAPackage("..api.controller..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("..application.service..");
+
+  @ArchTest
+  static final ArchRule controllersDoNotExposeDomainModels =
+      noClasses()
+          .that()
+          .resideInAPackage("..api.controller..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("..domain.model..");
+
+  @ArchTest
+  static final ArchRule applicationPortsDoNotExposeDomainModels =
+      noClasses()
+          .that()
+          .resideInAPackage("..application.port..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("..domain.model..");
+
+  @ArchTest
+  static final ArchRule applicationDtosDoNotExposeDomainModels =
+      noClasses()
+          .that()
+          .resideInAPackage("..application.dto..")
+          .should()
+          .dependOnClassesThat()
+          .resideInAPackage("..domain.model..");
 
   @ArchTest
   static final ArchRule infrastructureHasNoUseCaseDependency =

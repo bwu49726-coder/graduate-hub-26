@@ -13,7 +13,8 @@ class ApprovalEffectsTest {
     RecordOperations records = mock(RecordOperations.class);
     RecordReferences references = mock(RecordReferences.class);
     ScheduleConstraints schedule = mock(ScheduleConstraints.class);
-    ApprovalEffects effects = new ApprovalEffects(records, references, schedule);
+    ApprovalEffects effects =
+        new ApprovalEffects(records, references, schedule, mock(DegreeEligibility.class));
     BusinessRecord record =
         new BusinessRecord(
             1,

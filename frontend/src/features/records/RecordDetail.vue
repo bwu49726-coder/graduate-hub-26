@@ -10,7 +10,7 @@ import {
   selected,
   modalError,
 } from "../../stores/ui";
-import { api } from "../../api/http";
+import { deliverRecord, recordHistory, submitRecords } from "../../services/records";
 import { run, command } from "../../services/workspaceActions";
 import {
   mod,
@@ -37,7 +37,7 @@ async function load() {
   if (!r) return;
   loading.value = true;
   try {
-    history.value = await api("history/" + r.id);
+    history.value = await recordHistory(r.id);
   } catch (e) {
     modalError.value = (e as Error).message;
   } finally {
@@ -56,10 +56,7 @@ function decision(op: string) {
   }
   run(
     () =>
-      api(
-        "records",
-        items.map((x) => command(x, op, note.value)),
-      ),
+      submitRecords(items.map((x) => command(x, op, note.value))),
     op === "approve"
       ? "审核已通过"
       : op === "reject"
@@ -167,7 +164,7 @@ function jumpError(reason: string) {
           <Download />下载材料</button
         ><button
           v-if="admin && valid(r) && ws?.gateway"
-          @click="run(() => api('deliver/' + r!.id, {}), '网关已接收')"
+          @click="run(() => deliverRecord(r!.id), '网关已接收')"
         >
           <Send />提交至网关
         </button>

@@ -23,5 +23,4 @@ public interface RecordRepository {
 
   List<BusinessRecord> exchange(String kind, long after, int limit);
 
-  void arrangeDemoDates();
 }

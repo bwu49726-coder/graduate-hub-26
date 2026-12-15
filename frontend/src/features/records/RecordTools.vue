@@ -20,7 +20,8 @@ import {
   label,
   ws,
 } from "../../stores/workspace";
-import { api } from "../../api/http";
+import { saveAccounts } from "../../services/accountActions";
+import { submitRecords } from "../../services/records";
 import { run, batch } from "../../services/workspaceActions";
 import { go } from "../../router/navigation";
 import { type Data } from "../../types/workspace";
@@ -105,15 +106,21 @@ async function pick(e: Event) {
 }
 function apply() {
   run(async () => {
-    if (k === "users") await api("users", preview.value);
+    if (k === "users") await saveAccounts(preview.value);
     else {
       const records = preview.value.map((d) => ({
         op: "save",
         kind: k,
         version: 0,
-        data: { ...d, _owner: d.所属账号 || me.value.login },
+        data: {
+          ...d,
+          ...(m?.fields.some((f) => f.name === "账号")
+            ? { 账号: d.账号 || d.所属账号 || me.value.login }
+            : {}),
+          _owner: d.所属账号 || me.value.login,
+        },
       }));
-      await api("records", records);
+      await submitRecords(records);
     }
   }, `已导入 ${preview.value.length} 条`);
 }

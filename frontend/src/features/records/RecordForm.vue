@@ -14,7 +14,7 @@ import {
   term,
   valid,
 } from "../../stores/workspace";
-import { api } from "../../api/http";
+import { submitRecords, uploadAttachment } from "../../services/records";
 import { run, command } from "../../services/workspaceActions";
 import {
   initial,
@@ -211,6 +211,21 @@ function save() {
       for (const f of fields.value)
         if (f.required && !String(d.value[f.name] ?? "").trim())
           throw Error("请填写" + f.name);
+      const payload = { ...d.value };
+      if (!multi && m.fields.some((f) => f.name === "账号") && !admin.value)
+        payload.账号 =
+          me.value.role === "C"
+            ? me.value.login
+            : payload.账号 || me.value.login;
+      if (
+        !multi &&
+        admin.value &&
+        m.fields.some((f) => f.name === "账号") &&
+        d.value._owner
+      )
+        payload.账号 = d.value._owner;
+      if (multi && target.value === "账号")
+        throw Error("不能通过批量编辑修改记录归属");
       const items = multi
         ? selected.value.map((r) => ({
             ...command(r, "save"),
@@ -222,10 +237,10 @@ function save() {
               kind: key,
               id: row?.id,
               version: row?.version || 0,
-              data: d.value,
+              data: payload,
             },
           ];
-      await api("records", items);
+      await submitRecords(items);
     },
     multi ? "已批量保存" : m.manage ? "已保存" : "提交成功",
   );
@@ -236,9 +251,7 @@ async function upload(e: Event, f: Field) {
     async () => {
       for (const file of Array.from(el.files || [])) {
         if (file.size > 12 * 1024 * 1024) throw Error("单个文件不能超过 12 MB");
-        const data = new FormData();
-        data.append("file", file);
-        d.value[f.name] = [d.value[f.name], (await api("files", data)).file]
+        d.value[f.name] = [d.value[f.name], (await uploadAttachment(file)).file]
           .filter(Boolean)
           .join(",");
       }

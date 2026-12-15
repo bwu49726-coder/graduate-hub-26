@@ -37,6 +37,7 @@ for(const file of files){
  }
  graph.set(file,edges)
  if(layer(file)!=='api'&&/\bfetch\s*\(/.test(script))violations.push(`${relative(file)} performs transport outside api/http.ts`)
+ if(['views','features','components'].includes(layer(file))&&/\bapi\s*\(/.test(script))violations.push(`${relative(file)} calls the HTTP client directly; move requests into services`)
 }
 const active=new Set(),done=new Set()
 function checkCycles(file,stack=[]){

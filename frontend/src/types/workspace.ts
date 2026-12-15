@@ -52,7 +52,6 @@ export type Workspace = {
   users: User[];
   messages: Message[];
   evaluations: Data[];
-  demo: boolean;
   gateway: boolean;
   clearance: string[];
 };

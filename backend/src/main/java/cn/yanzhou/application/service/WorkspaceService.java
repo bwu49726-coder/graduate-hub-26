@@ -3,44 +3,46 @@ package cn.yanzhou.application.service;
 import static cn.yanzhou.domain.policy.Checks.*;
 
 import cn.yanzhou.application.dto.*;
+import cn.yanzhou.application.port.in.*;
 import cn.yanzhou.domain.model.*;
+import cn.yanzhou.domain.port.NotificationRepository;
 import cn.yanzhou.domain.policy.*;
 import cn.yanzhou.domain.port.*;
 import cn.yanzhou.domain.service.*;
 import java.util.*;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
 @Service
-public class WorkspaceService {
+public class WorkspaceService implements WorkspaceUseCase {
   private final RecordRepository records;
+  private final AccountDirectory accounts;
   private final CatalogRepository catalog;
   private final PermissionService permissions;
-  private final NotificationRepository notifications;
   private final AcademicService academic;
+  private final NotificationRepository notifications;
   private final ExchangeGateway gateway;
-  private final boolean demo;
 
   public WorkspaceService(
       RecordRepository records,
+      AccountDirectory accounts,
       CatalogRepository catalog,
       PermissionService permissions,
-      NotificationRepository notifications,
       AcademicService academic,
-      ExchangeGateway gateway,
-      @Value("${DEMO:false}") boolean demo) {
+      NotificationRepository notifications,
+      ExchangeGateway gateway) {
     this.records = records;
+    this.accounts = accounts;
     this.catalog = catalog;
     this.permissions = permissions;
-    this.notifications = notifications;
     this.academic = academic;
+    this.notifications = notifications;
     this.gateway = gateway;
-    this.demo = demo;
   }
 
   @Transactional(readOnly = true)
-  public WorkspaceResponse load(Account actor) {
+  public WorkspaceResponse load(String actorLogin) {
+    Account actor = accounts.account(actorLogin);
     RecordAccess access = permissions.forAccount(actor);
     List<BusinessRecord> visible = records.all().stream().filter(access::see).toList();
     Set<String> kinds =
@@ -114,14 +116,29 @@ public class WorkspaceService {
             .map(rule -> rule.val("部门"))
             .toList();
     return new WorkspaceResponse(
-        actor,
+        userView(actor),
         modules,
         views,
-        users,
-        notifications.messages(actor.login()),
+        users.stream().map(this::userView).toList(),
+        messages(actor.login()),
         academic.evaluations(actor),
         gateway.configured(),
-        demo,
         clearance);
+  }
+
+  public List<NotificationView> messages(String actorLogin) {
+    return notifications.messages(accounts.account(actorLogin).login()).stream()
+        .map(this::notificationView)
+        .toList();
+  }
+
+  private UserView userView(Account account) {
+    return new UserView(
+        account.login(), account.name(), account.role(), account.department(), account.active());
+  }
+
+  private NotificationView notificationView(Notification notification) {
+    return new NotificationView(
+        notification.id(), notification.rid(), notification.title(), notification.seen(), notification.created());
   }
 }

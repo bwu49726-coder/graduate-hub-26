@@ -4,7 +4,7 @@ import { Upload, Plus } from "lucide-vue-next";
 import { ws, me } from "../stores/workspace";
 import { busy, show, formKey } from "../stores/ui";
 import { roles } from "../config/navigation";
-import { api } from "../api/http";
+import { saveAccounts, setAccountActive } from "../services/accountActions";
 import { run } from "../services/workspaceActions";
 const query = ref(""),
   account = ref({
@@ -45,7 +45,7 @@ const users = computed(() =>
       v-if="creating"
       @submit.prevent="
         run(async () => {
-          await api('users', [account]);
+          await saveAccounts([account]);
           creating = false;
           account.password = '';
         }, '已创建账号')
@@ -99,7 +99,7 @@ const users = computed(() =>
                 v-if="me.login !== u.login"
                 @click="
                   run(
-                    () => api('users', [{ login: u.login, active: !u.active }]),
+                    () => setAccountActive(u.login, !u.active),
                     '状态已更新',
                   )
                 "

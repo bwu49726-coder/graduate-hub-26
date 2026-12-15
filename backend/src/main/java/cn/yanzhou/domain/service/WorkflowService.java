@@ -67,17 +67,29 @@ public class WorkflowService {
         old == null
             ? access.create(module)
             : access.see(old) && access.edit(old) && old.kind().equals(kind));
-    formValidation.validate(access, module, data, old);
     String owner = old == null ? actor : old.owner();
-    if (data.containsKey("账号")) owner = data.get("账号");
-    else if (access.manages(kind) && input.containsKey("_owner"))
-      owner = accounts.account(input.get("_owner")).login();
+    if (old == null && !access.actor().admin()) {
+      if (module.group().equals("招生管理") && access.actor().is("C")) owner = actor;
+      else if (module.fields().stream().anyMatch(field -> field.name().equals("账号"))
+          && Set.of("mark", "evaluation", "attendance", "work").contains(kind))
+        owner = data.getOrDefault("账号", actor);
+      else owner = actor;
+    } else if (old == null && access.actor().admin()) {
+      if (module.fields().stream().anyMatch(field -> field.name().equals("账号"))
+          && !data.getOrDefault("账号", "").isBlank()) owner = data.get("账号");
+      else if (input.containsKey("_owner") && !input.get("_owner").isBlank())
+        owner = accounts.account(input.get("_owner")).login();
+    }
+    if (module.fields().stream().anyMatch(field -> field.name().equals("账号")))
+      data.put("账号", owner);
+    else data.remove("_owner");
+    formValidation.validate(access, module, data, old);
     final String accountOwner = owner;
     if (data.containsKey("账号")) {
       Account target = accounts.account(accountOwner);
       check(target.is(module.group().equals("招生管理") ? "C" : "S"), "业务归属账号角色不匹配");
       if (!access.actor().admin() && !owner.equals(access.actor().login())) {
-        check(Set.of("mark", "attendance", "evaluation", "work").contains(kind), "只能为本人提交此申请");
+        check(Set.of("mark","attendance","evaluation","work","exam","candidate","interview","interviewFile","quitInterview","result","offer","offerFile","quitOffer","mail","notice","recheck").contains(kind),"此业务必须由本人提交，不能变更归属账号");
         if (Set.of("mark", "attendance", "evaluation").contains(kind))
           check(
               data.containsKey("课程")
@@ -147,6 +159,7 @@ public class WorkflowService {
       audit.event(id, actor, again ? "重新提交" : "修改", "");
     }
     BusinessRecord saved = records.get(id, false);
+    if (direct && kind.equals("result") && saved.valid()) effects.apply(saved, actor, "复试成绩已发布");
     if (direct && kind.equals("match") && saved.valid())
       records.patch(
           references.own("student", owner).getFirst(), Map.of("导师", data.get("导师")), actor);
@@ -226,7 +239,8 @@ public class WorkflowService {
       }
       default -> throw new IllegalArgumentException();
     }
-    records.update(record, record.data(), state, stage, remove);
+    BusinessRecord latest = records.get(record.id(), false);
+    records.update(latest, latest.data(), state, stage, remove);
     audit.event(record.id(), actor, name, note);
     if (!remove && op.matches("approve|reject")) remind(records.get(record.id(), false));
   }

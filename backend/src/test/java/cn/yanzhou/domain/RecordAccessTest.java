@@ -73,4 +73,28 @@ class RecordAccessTest {
     assertTrue(policy.hidden("recheck", "复核后成绩", true));
     assertFalse(policy.hidden("recheck", "复核后成绩", false));
   }
+
+  @Test
+  void candidateOnlySeesOwnRecheckAndInterviewMaterials() {
+    Account candidate = new Account("candidate", "考生", "C", "", true);
+    RecordAccess policy = access(candidate);
+    assertTrue(policy.see(record("recheck", "candidate", "待审核", Map.of())));
+    assertFalse(policy.see(record("recheck", "other", "已通过", Map.of())));
+    assertTrue(policy.see(record("interviewFile", "candidate", "已通过", Map.of())));
+    assertFalse(policy.see(record("interviewFile", "other", "已通过", Map.of())));
+  }
+
+  @Test
+  void teachersCanReadDepartmentRosterWithoutBecomingAdvisor() {
+    var data = new HashMap<String, String>();
+    data.put("学院", "学院");
+    assertTrue(access(teacher).see(record("student", "student", "已生效", data)));
+    assertFalse(access(teacher).see(record("student", "other", "已生效", Map.of("学院", "其他学院"))));
+  }
+
+  @Test
+  void ownCourseMarksArePublishedOnlyAfterApproval() {
+    BusinessRecord published = record("mark", "student", "已通过", Map.of("课程", "CS500"));
+    assertTrue(access(student).see(published));
+  }
 }

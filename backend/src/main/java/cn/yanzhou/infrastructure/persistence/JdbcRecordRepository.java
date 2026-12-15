@@ -112,12 +112,5 @@ public class JdbcRecordRepository implements RecordRepository {
         limit);
   }
 
-  public void arrangeDemoDates() {
-    jdbc.update(
-        "UPDATE records SET created=DATE_SUB(NOW(), INTERVAL (MOD(id*37,155)) HOUR),updated=created"
-            + " WHERE state<>'待审核'");
-    jdbc.update(
-        "UPDATE records SET created=DATE_SUB(NOW(), INTERVAL ((200-id)*9) MINUTE),updated=created"
-            + " WHERE state='待审核'");
-  }
+
 }

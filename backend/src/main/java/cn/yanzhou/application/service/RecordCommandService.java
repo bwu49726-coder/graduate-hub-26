@@ -3,6 +3,8 @@ package cn.yanzhou.application.service;
 import static cn.yanzhou.domain.policy.Checks.*;
 
 import cn.yanzhou.application.command.RecordCommand;
+import cn.yanzhou.application.dto.AuditView;
+import cn.yanzhou.application.port.in.RecordCommandUseCase;
 import cn.yanzhou.domain.exception.BusinessException;
 import cn.yanzhou.domain.model.*;
 import cn.yanzhou.domain.policy.*;
@@ -13,25 +15,29 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
 @Service
-public class RecordCommandService {
+public class RecordCommandService implements RecordCommandUseCase {
   private final RecordRepository records;
   private final PermissionService permissions;
   private final WorkflowService workflows;
   private final AuditRepository audit;
+  private final AccountDirectory accounts;
 
   public RecordCommandService(
       RecordRepository records,
       PermissionService permissions,
       WorkflowService workflows,
-      AuditRepository audit) {
+      AuditRepository audit,
+      AccountDirectory accounts) {
     this.records = records;
     this.permissions = permissions;
     this.workflows = workflows;
     this.audit = audit;
+    this.accounts = accounts;
   }
 
   @Transactional(isolation = Isolation.READ_COMMITTED)
-  public List<Long> execute(Account actor, List<RecordCommand> commands) {
+  public List<Long> execute(String actorLogin, List<RecordCommand> commands) {
+    Account actor = accounts.account(actorLogin);
     check(commands != null && !commands.isEmpty() && commands.size() <= 1000, "每次可处理 1–1000 条记录");
     records.lockWrites();
     List<Long> ids = new ArrayList<>();
@@ -68,9 +74,12 @@ public class RecordCommandService {
   }
 
   @Transactional(readOnly = true)
-  public List<AuditEvent> history(Account actor, long id) {
+  public List<AuditView> history(String actorLogin, long id) {
+    Account actor = accounts.account(actorLogin);
     var record = records.get(id, false);
     permit(permissions.forAccount(actor).see(record));
-    return audit.history(id);
+    return audit.history(id).stream()
+        .map(event -> new AuditView(event.actor(), event.action(), event.note(), event.happened()))
+        .toList();
   }
 }

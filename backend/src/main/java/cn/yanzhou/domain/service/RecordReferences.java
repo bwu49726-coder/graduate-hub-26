@@ -23,6 +23,10 @@ public class RecordReferences {
         .orElseThrow(() -> new IllegalArgumentException("missing " + kind));
   }
 
+  public List<BusinessRecord> byOwner(String kind, String owner) {
+    return records.records(kind).stream().filter(record -> record.owner().equals(owner)).toList();
+  }
+
   public List<BusinessRecord> own(String kind, String owner) {
     return records.records(kind).stream()
         .filter(record -> record.owner().equals(owner) && record.valid())

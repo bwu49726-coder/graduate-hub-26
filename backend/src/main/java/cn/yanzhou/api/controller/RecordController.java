@@ -3,8 +3,9 @@ package cn.yanzhou.api.controller;
 import cn.yanzhou.api.security.SessionAccountResolver;
 import cn.yanzhou.application.command.*;
 import cn.yanzhou.application.dto.*;
-import cn.yanzhou.application.service.*;
-import cn.yanzhou.domain.model.*;
+import cn.yanzhou.application.port.in.*;
+import cn.yanzhou.application.dto.UserView;
+
 import jakarta.servlet.http.HttpSession;
 import java.util.*;
 import org.springframework.http.*;
@@ -13,13 +14,13 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api")
 public class RecordController {
-  private final RecordCommandService commands;
-  private final AcademicApplicationService academic;
+  private final RecordCommandUseCase commands;
+  private final AcademicBatchUseCase academic;
   private final SessionAccountResolver sessions;
 
   public RecordController(
-      RecordCommandService commands,
-      AcademicApplicationService academic,
+      RecordCommandUseCase commands,
+      AcademicBatchUseCase academic,
       SessionAccountResolver sessions) {
     this.commands = commands;
     this.academic = academic;
@@ -37,7 +38,7 @@ public class RecordController {
   }
 
   @GetMapping("/history/{id}")
-  public List<AuditEvent> history(HttpSession session, @PathVariable long id) {
+  public List<AuditView> history(HttpSession session, @PathVariable long id) {
     return commands.history(sessions.require(session), id);
   }
 }

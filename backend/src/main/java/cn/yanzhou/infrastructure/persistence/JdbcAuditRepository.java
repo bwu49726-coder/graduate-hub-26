@@ -30,7 +30,5 @@ public class JdbcAuditRepository implements AuditRepository {
         id);
   }
 
-  public void alignDemoDates() {
-    jdbc.update("UPDATE events ev JOIN records r ON ev.rid=r.id SET ev.happened=r.created");
-  }
+
 }

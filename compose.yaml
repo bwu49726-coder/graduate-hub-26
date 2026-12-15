@@ -11,7 +11,7 @@ services:
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?specify root password}
       TZ: Asia/Shanghai
     volumes:
-      - graduate-db:/var/lib/mysql
+      - product-db:/var/lib/mysql
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
       interval: 5s
@@ -30,8 +30,8 @@ services:
       TZ: Asia/Shanghai
       DB_PASSWORD: ${DB_PASSWORD}
       INITIAL_PASSWORD: ${INITIAL_PASSWORD:?specify initial password}
-      DEMO: ${DEMO:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
       GATEWAY_URL: ${GATEWAY_URL:-}
       GATEWAY_TOKEN: ${GATEWAY_TOKEN:-}
 volumes:
-  graduate-db:
+  product-db:

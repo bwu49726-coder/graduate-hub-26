@@ -3,7 +3,6 @@ package cn.yanzhou.domain.service;
 import static cn.yanzhou.domain.policy.Checks.*;
 import static cn.yanzhou.domain.policy.RecordValues.*;
 
-import cn.yanzhou.domain.exception.BusinessException;
 import cn.yanzhou.domain.model.*;
 import cn.yanzhou.domain.policy.RecordAccess;
 import cn.yanzhou.domain.port.*;
@@ -15,12 +14,17 @@ public class ApprovalRoutingPolicy {
   private final RecordOperations records;
   private final RecordReferences references;
   private final AccountDirectory accounts;
+  private final DegreeEligibility degreeEligibility;
 
   public ApprovalRoutingPolicy(
-      RecordOperations records, RecordReferences references, AccountDirectory accounts) {
+      RecordOperations records,
+      RecordReferences references,
+      AccountDirectory accounts,
+      DegreeEligibility degreeEligibility) {
     this.records = records;
     this.references = references;
     this.accounts = accounts;
+    this.degreeEligibility = degreeEligibility;
   }
 
   public List<String> flow(
@@ -28,29 +32,7 @@ public class ApprovalRoutingPolicy {
     String kind = module.key(), route = module.flow();
     BusinessRecord student = access.students().get(owner);
     if (kind.equals("degree")) {
-      check(student != null, "请先完善学籍");
-      var rule =
-          records.records("degreeRule").stream()
-              .filter(
-                  candidate ->
-                      candidate.val("学生类型").equals(student.val("学生类型"))
-                          && !candidate.val("开始日期").isBlank())
-              .findFirst()
-              .orElseThrow(() -> new BusinessException("尚未配置该类学生的学位申请条件"));
-      window(rule);
-      double credits =
-          references.own("mark", owner).stream()
-              .filter(record -> num(record.val("成绩")) >= 60)
-              .map(record -> record.val("课程"))
-              .distinct()
-              .mapToDouble(code -> num(references.find("course", "课程代码", code).val("学分")))
-              .sum();
-      check(credits >= num(rule.val("最低学分")), "已修学分不足，当前 " + credits + " 学分");
-      check(
-          !rule.val("需答辩通过").equals("是")
-              || references.own("defense", owner).stream()
-                  .anyMatch(record -> !record.val("结果").equals("未通过")),
-          "答辩尚未通过");
+      BusinessRecord rule = degreeEligibility.validate(owner);
       route = rule.val("流程").equals("管理员") ? "A" : "T>A";
     }
     for (var rule : access.config("route", kind)) {

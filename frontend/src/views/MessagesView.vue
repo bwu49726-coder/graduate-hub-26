@@ -3,14 +3,14 @@ import { ref } from "vue";
 import { CheckCheck } from "lucide-vue-next";
 import { ws, rows, unread } from "../stores/workspace";
 import { show, say } from "../stores/ui";
-import { api } from "../api/http";
+import { setMessageRead } from "../services/messageActions";
 async function read(id: number, seen = true) {
   const affected = ws.value!.messages.filter(
     (m) => (!id || m.id === id) && !!m.seen !== seen,
   );
   affected.forEach((m) => (m.seen = seen));
   try {
-    await api("read", { id, seen: seen ? 1 : 0 });
+    await setMessageRead(id, seen);
   } catch (e) {
     affected.forEach((m) => (m.seen = !seen));
     say("标记失败，已恢复原状态");

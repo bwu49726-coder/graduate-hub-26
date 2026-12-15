@@ -5,31 +5,33 @@
 后端采用模块化单体与分层依赖，使用领域端口隔离数据库、密码算法和外部 HTTP 服务。Spring Boot 启动类仅负责应用启动，领域对象由配置层显式装配。
 
 ```mermaid
-flowchart TD
-  HTTP["HTTP 控制器"] --> APP["应用服务与事务用例"]
-  APP --> DOMAIN["领域模型、权限策略、流程与业务规则"]
-  DOMAIN --> PORTS["仓储及外部能力接口"]
-  JDBC["JDBC 仓储实现"] -. "实现" .-> PORTS
-  GATEWAY["HTTP 网关与密码实现"] -. "实现" .-> PORTS
-  JDBC --> MYSQL["MySQL 8.0.46"]
-  CONFIG["Spring 依赖装配"] --> APP
-  CONFIG --> DOMAIN
-  CONFIG --> JDBC
+flowchart LR
+  HTTP["API 入站适配器"] --> IN["application.port.in 用例"]
+  IN --> APP["application.service 用例实现"]
+  APP --> DOMAIN["领域模型与策略"]
+  APP --> OUT["domain.port 出站端口"]
+  ADAPTER["infrastructure 出站适配器"] -. "实现端口" .-> OUT
+  ADAPTER --> MYSQL["MySQL 8.0.46"]
+  ADAPTER --> GATEWAY["外部 HTTP 网关"]
+  CONFIG["Spring 配置与装配"] --> APP
+  CONFIG --> ADAPTER
+  BOOT["bootstrap 初始化"] --> OUT
 ```
 
 ## 后端职责
 
 | 位置 | 责任 | 主要入口 |
 | --- | --- | --- |
-| `api/controller` | HTTP 参数与响应转换 | AuthenticationController、RecordController、AttachmentController |
+| `api/controller` | HTTP 参数与响应转换，只依赖应用用例端口和应用 DTO | AuthenticationController、RecordController、AttachmentController |
 | `api/security` | 从 HTTP 会话解析当前账号 | SessionAccountResolver |
 | `api/error` | 将业务异常转为一致的错误响应 | ApiExceptionHandler |
+| `application/port/in` | API 调用的稳定用例契约 | WorkspaceUseCase、RecordCommandUseCase、AccountUseCase 等 |
 | `application/command` | 明确输入契约 | RecordCommand、BatchCommand、UserCommand |
-| `application/dto` | 工作区及查询响应 | WorkspaceResponse、RecordView、ModuleView |
+| `application/dto` | API 查询输出模型，不暴露领域实体 | WorkspaceResponse、RecordView、UserView、AuditView、AttachmentDownload |
 | `application/service` | 权限上下文、事务和用例编排 | RecordCommandService、WorkspaceService、AccountService |
 | `domain/model` | 账号、业务记录、模块、字段、审计与附件模型 | Account、BusinessRecord、ModuleDefinition |
 | `domain/policy` | 可见范围、操作权限、公共业务约束 | RecordAccess、RecordValues、Checks |
-| `domain/service` | 表单校验、流程选择、业务联动、教务计算 | FormValidationPolicy、ApprovalRoutingPolicy、ApprovalEffects、WorkflowService、AcademicService |
+| `domain/service` | 表单校验、审批流、资格策略、业务联动、教务计算 | FormValidationPolicy、ApprovalRoutingPolicy、ApprovalEffects、WorkflowService、AcademicService |
 | `domain/service/rules` | 按业务分组维护的规则策略 | AdmissionsRules、EnrollmentRules、EducationRules、DegreeRules、FacultyRules、StudentAffairsRules、ConfigurationRules |
 | `domain/port` | 数据库及外部能力契约 | RecordRepository、AccountRepository、AttachmentRepository、ExchangeGateway |
 | `infrastructure/persistence` | 参数化 SQL、行映射与持久化实现 | JdbcRecordRepository 等六类仓储 |
@@ -38,12 +40,12 @@ flowchart TD
 | `infrastructure/security` | BCrypt 密码算法 | BCryptPasswordHasher |
 | `infrastructure/gateway` | 带超时与幂等键的外部 HTTP 请求 | HttpExchangeGateway |
 | `config` | 装配依赖、请求响应安全头 | DomainConfiguration、RequestSecurityFilter |
-| `bootstrap` | 空库账号与演示数据初始化 | DemoDataInitializer |
+| `bootstrap` | 空库首个管理员账号初始化 | InitialAdministratorInitializer |
 
 ## 记录提交路径
 
 1. `RecordController` 解析 `RecordCommand`，通过 `SessionAccountResolver` 获取账号。
-2. `RecordCommandService.execute` 开启事务、获得写锁、检查版本号，并按命令顺序加载权限上下文。
+2. `RecordCommandUseCase` 由 `RecordCommandService` 实现并开启事务、获得写锁、检查版本号，并按命令顺序加载权限上下文。
 3. `WorkflowService` 调用 `FormValidationPolicy` 检查字段、附件归属和枚举。
 4. `RecordBusinessPolicy` 将请求分派到对应的业务规则策略。
 5. `ApprovalRoutingPolicy` 根据账号、天数区间和开放时间确定审批步骤。
@@ -54,7 +56,7 @@ flowchart TD
 
 ## 查询和数据权限
 
-`WorkspaceService` 生成明确的响应 DTO。`RecordAccess` 在服务端检查记录可见范围、导师关系、审核分工和字段权限。前端的导航显示依据返回权限生成，接口执行时会重新检查权限。
+`WorkspaceService` 实现 `WorkspaceUseCase` 并生成明确的响应 DTO。API 控制器与用例端口只传应用 DTO，领域实体和仓储不穿过 HTTP 边界。`RecordAccess` 在服务端检查记录可见范围、导师关系、审核分工和字段权限。前端的导航显示依据返回权限生成，接口执行时会重新检查权限。
 
 原始教学评价通过服务端访问策略限制，教师获取课程汇总。成绩在发布前由授课教师和审核人员访问。证书发放状态通过服务端策略控制学生可见性。这些边界有独立领域测试。
 
@@ -86,6 +88,8 @@ types
 - `views` 为首页、账号、消息、统计和课表提供独立页面入口。
 - `components` 放置跨页面复用的基础交互组件。
 
+页面和功能组件不得直接调用 `api/http.ts`，后端请求集中在 `services`；基础组件不得依赖页面或功能模块。状态仓库只维护状态和派生数据，业务动作由服务编排。
+
 ## 扩展规则
 
 增加业务专有校验时，扩展 `domain/service/rules` 中对应策略，并在 `kinds()` 声明负责的业务。新增策略通过 `DomainConfiguration` 装配，重复业务注册会在启动时失败。
@@ -94,8 +98,8 @@ types
 
 ## 自动约束
 
-`LayerDependencyTest` 使用 ArchUnit 检查领域层框架独立、应用层依赖方向、控制器访问边界、基础设施依赖方向及 JDBC 使用范围。
+`LayerDependencyTest` 使用 ArchUnit 检查领域层框架独立、控制器只依赖应用入站端口、应用端口和 DTO 不暴露领域实体、应用层依赖方向、基础设施依赖方向及 JDBC 使用范围。
 
-`frontend/scripts/check-architecture.mjs` 使用 TypeScript 解析器检查前端相对导入、层间引用、统一请求入口和依赖循环。
+`frontend/scripts/check-architecture.mjs` 使用 TypeScript 解析器检查前端相对导入、层间引用、页面通过服务调用后端、统一请求入口和依赖循环。
 
 现有外部接口路径保持兼容，Playwright 使用独立数据库回归跨角色审批、选课、成绩、附件、批量回滚、快照和证书，以及桌面和手机页面。

@@ -23,7 +23,6 @@ import {
 import {
   ws,
   loading,
-  demo,
   failure,
   me,
   groups,
@@ -104,12 +103,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (e.key === "Escape") menu.value = false;
 });
-onMounted(async () => {
-  try {
-    demo.value = (await api("info")).demo;
-  } catch {}
-  await refresh();
-});
+onMounted(refresh);
 async function signIn() {
   busy.value = true;
   loginError.value = "";
@@ -137,12 +131,6 @@ const results = computed(() =>
       mod(k)?.group.includes(search.value.trim()),
   ),
 );
-const demos = [
-  ["admin", "管理员"],
-  ["teacher", "教师"],
-  ["student", "学生"],
-  ["candidate", "考生"],
-];
 </script>
 <template>
   <div v-if="loading" class="loading">
@@ -196,20 +184,6 @@ const demos = [
         <button class="primary" :disabled="busy">
           {{ busy ? "正在登录…" : "登 录" }} <ArrowRight />
         </button>
-        <div v-if="demo" class="demo">
-          <small>实训演示 · 选择身份填入账号</small>
-          <div class="row">
-            <button
-              v-for="[key, name] in demos"
-              :key="key"
-              type="button"
-              :class="{ active: account === key }"
-              @click="account = key"
-            >
-              {{ name }}
-            </button>
-          </div>
-        </div>
       </form>
     </section>
   </div>
@@ -384,7 +358,7 @@ const demos = [
       <Modal v-else-if="popup === 'profile'" title="账号设置"
         ><h3>{{ me.name }} · {{ roles[me.role] }}</h3>
         <p>
-          {{ me.login }}　{{ me.department }} {{ demo ? "· 实训演示环境" : "" }}
+          {{ me.login }}　{{ me.department }}
         </p>
         <button
           @click="

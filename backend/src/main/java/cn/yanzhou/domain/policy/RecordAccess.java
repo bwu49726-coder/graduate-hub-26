@@ -71,6 +71,10 @@ public class RecordAccess {
             && !rule(m.key(), "数据范围").equals("不可见");
   }
 
+  public boolean canMaintainAdmissionsCatalog() {
+    return actor.admin();
+  }
+
   public boolean assigned(BusinessRecord e) {
     return e.steps().contains("@" + actor.login());
   }
@@ -121,7 +125,6 @@ public class RecordAccess {
     if (own || assigned(e)) return true;
     if (actor.is("T")
         && Set.of(
-                "student",
                 "plan",
                 "change",
                 "transfer",
@@ -156,7 +159,9 @@ public class RecordAccess {
                 "move",
                 "qualification")
             .contains(e.kind())) return advisor(e);
-    if (e.kind().equals("exam")
+    if (e.kind().equals("recheck")
+        || e.kind().equals("exam")
+        || e.kind().equals("interviewFile")
         || e.kind().equals("interview")
         || e.kind().equals("result")
         || e.kind().equals("offer")

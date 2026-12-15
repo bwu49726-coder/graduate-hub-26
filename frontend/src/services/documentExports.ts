@@ -2,7 +2,8 @@ import { ref } from "vue";
 import { mod, label, get, rows, user } from "../stores/workspace";
 import { display, dateNow } from "../utils/recordPresentation";
 import { show } from "../stores/ui";
-import { api, downloadAttachment } from "../api/http";
+import { downloadAttachment } from "../api/http";
+import { recordHistory } from "./records";
 import { type Row, type Data } from "../types/workspace";
 import Papa from "papaparse";
 export function download(name: string, blob: Blob) {
@@ -201,7 +202,7 @@ export async function archive(list: Row[], template?: Row, wordOnly = false) {
     );
     let lines = text.split("\n");
     if (!wordOnly) {
-      const history = await api("history/" + r.id);
+      const history = await recordHistory(r.id);
       lines.push(
         ...history.map(
           (e: Data) => `${e.happened} ${user(e.actor)} ${e.action} ${e.note}`,

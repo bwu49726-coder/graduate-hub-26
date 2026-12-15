@@ -385,17 +385,6 @@ dialog form:not(.formGrid) label {
   display: block;
   margin-top: 18px;
 }
-.demo {
-  margin-top: 32px;
-  border-top: 1px solid var(--line);
-  padding-top: 20px;
-}
-.demo .row {
-  margin-top: 12px;
-}
-.demo button {
-  flex: 1;
-}
 .mode {
   position: absolute;
   top: 24px;
@@ -1433,9 +1422,6 @@ pre {
   }
   .entry {
     padding: 50px 22px;
-  }
-  .demo button {
-    padding: 8px 6px;
   }
   .toast {
     bottom: 14px;

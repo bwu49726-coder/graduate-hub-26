@@ -13,12 +13,17 @@ public class ApprovalEffects {
   private final RecordOperations records;
   private final RecordReferences references;
   private final ScheduleConstraints rules;
+  private final DegreeEligibility degreeEligibility;
 
   public ApprovalEffects(
-      RecordOperations records, RecordReferences references, ScheduleConstraints rules) {
+      RecordOperations records,
+      RecordReferences references,
+      ScheduleConstraints rules,
+      DegreeEligibility degreeEligibility) {
     this.records = records;
     this.references = references;
     this.rules = rules;
+    this.degreeEligibility = degreeEligibility;
   }
 
   public void apply(BusinessRecord record, String actor, String note) {
@@ -108,6 +113,8 @@ public class ApprovalEffects {
         records.patch(student, delta, actor);
       }
       case "degree" -> {
+        degreeEligibility.validate(owner);
+        data.put("授予状态", "已授予");
         var student = references.own("student", owner).getFirst();
         records.patch(student, Map.of("学位状态", "已授予"), actor);
       }

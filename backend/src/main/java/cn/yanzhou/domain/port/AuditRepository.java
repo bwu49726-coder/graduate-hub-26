@@ -8,5 +8,4 @@ public interface AuditRepository {
 
   List<AuditEvent> history(long id);
 
-  void alignDemoDates();
 }

@@ -3,6 +3,7 @@ package cn.yanzhou.application.service;
 import static cn.yanzhou.domain.policy.Checks.*;
 
 import cn.yanzhou.application.command.BatchCommand;
+import cn.yanzhou.application.port.in.AcademicBatchUseCase;
 import cn.yanzhou.domain.model.*;
 import cn.yanzhou.domain.policy.*;
 import cn.yanzhou.domain.port.*;
@@ -12,17 +13,20 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
 @Service
-public class AcademicApplicationService {
+public class AcademicApplicationService implements AcademicBatchUseCase {
   private final RecordRepository records;
   private final AcademicService academic;
+  private final AccountDirectory accounts;
 
-  public AcademicApplicationService(RecordRepository records, AcademicService academic) {
+  public AcademicApplicationService(RecordRepository records, AcademicService academic, AccountDirectory accounts) {
     this.records = records;
     this.academic = academic;
+    this.accounts = accounts;
   }
 
   @Transactional(isolation = Isolation.READ_COMMITTED)
-  public int execute(Account actor, BatchCommand command) {
+  public int execute(String actorLogin, BatchCommand command) {
+    Account actor = accounts.account(actorLogin);
     permit(actor.admin());
     check(
         command != null

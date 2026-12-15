@@ -34,6 +34,13 @@ public class AdmissionsRules implements BusinessRule {
 
   public void validate(
       RecordAccess access, String kind, String owner, Map<String, String> data, long id) {
+    if (Set.of("exam", "interview", "result", "offer", "mail", "notice").contains(kind)
+        && !access.canMaintainAdmissionsCatalog())
+      throw new cn.yanzhou.domain.exception.BusinessException(403, "招生名单、成绩和寄发记录由招生管理员维护");
+    if (kind.equals("recheck")
+        && !data.getOrDefault("复核后成绩", "").isBlank()
+        && !access.canMaintainAdmissionsCatalog())
+      throw new cn.yanzhou.domain.exception.BusinessException(403, "复核后成绩只能由招生管理员录入");
     switch (kind) {
       case "exam" -> {
         check(

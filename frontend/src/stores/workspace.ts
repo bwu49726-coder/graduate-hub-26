@@ -3,7 +3,6 @@ import type { Workspace, Row } from "../types/workspace";
 import { icons, titles } from "../config/navigation";
 export const ws = ref<Workspace>();
 export const loading = ref(true),
-  demo = ref(false),
   failure = ref(""),
   offline = ref(!navigator.onLine);
 export const me = computed(() => ws.value!.me),

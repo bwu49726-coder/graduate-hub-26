@@ -2,6 +2,7 @@ package cn.yanzhou.config;
 
 import cn.yanzhou.domain.port.*;
 import cn.yanzhou.domain.service.*;
+import cn.yanzhou.domain.service.DegreeEligibility;
 import cn.yanzhou.domain.service.rules.*;
 import java.util.List;
 import org.springframework.context.annotation.*;
@@ -38,9 +39,18 @@ public class DomainConfiguration {
   }
 
   @Bean
+  public DegreeEligibility degreeEligibility(
+      RecordOperations records, RecordReferences references) {
+    return new DegreeEligibility(records, references);
+  }
+
+  @Bean
   public ApprovalRoutingPolicy routing(
-      RecordOperations records, RecordReferences references, AccountDirectory accounts) {
-    return new ApprovalRoutingPolicy(records, references, accounts);
+      RecordOperations records,
+      RecordReferences references,
+      AccountDirectory accounts,
+      DegreeEligibility degreeEligibility) {
+    return new ApprovalRoutingPolicy(records, references, accounts, degreeEligibility);
   }
 
   @Bean
@@ -65,8 +75,8 @@ public class DomainConfiguration {
   }
 
   @Bean
-  public DegreeRules degreeRules(RecordReferences references) {
-    return new DegreeRules(references);
+  public DegreeRules degreeRules(RecordReferences references, DegreeEligibility eligibility) {
+    return new DegreeRules(references, eligibility);
   }
 
   @Bean
@@ -97,8 +107,11 @@ public class DomainConfiguration {
 
   @Bean
   public ApprovalEffects approvalEffects(
-      RecordOperations records, RecordReferences references, ScheduleConstraints rules) {
-    return new ApprovalEffects(records, references, rules);
+      RecordOperations records,
+      RecordReferences references,
+      ScheduleConstraints rules,
+      DegreeEligibility degreeEligibility) {
+    return new ApprovalEffects(records, references, rules, degreeEligibility);
   }
 
   @Bean

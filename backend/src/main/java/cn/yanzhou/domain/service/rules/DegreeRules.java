@@ -7,15 +7,18 @@ import cn.yanzhou.domain.model.*;
 import cn.yanzhou.domain.policy.RecordAccess;
 import cn.yanzhou.domain.port.*;
 import cn.yanzhou.domain.service.*;
+import cn.yanzhou.domain.service.DegreeEligibility;
 import java.time.*;
 import java.util.*;
 import java.util.stream.*;
 
 public class DegreeRules implements BusinessRule {
   private final RecordReferences references;
+  private final DegreeEligibility eligibility;
 
-  public DegreeRules(RecordReferences references) {
+  public DegreeRules(RecordReferences references, DegreeEligibility eligibility) {
     this.references = references;
+    this.eligibility = eligibility;
   }
 
   public Set<String> kinds() {
@@ -27,7 +30,11 @@ public class DegreeRules implements BusinessRule {
     var user = access.actor();
     switch (kind) {
       case "degree" -> {
-        if (user.is("S")) data.put("授予状态", "审核中");
+        if (user.is("S")) {
+          data.put("授予状态", "审核中");
+          eligibility.validate(owner);
+        }
+        if (data.get("授予状态").equals("已授予")) eligibility.validate(owner);
         references.unique(kind, owner, "申请年度", data.get("申请年度"), id);
       }
       case "certificate" -> {

@@ -3,6 +3,8 @@ package cn.yanzhou.application.service;
 import static cn.yanzhou.domain.policy.Checks.*;
 
 import cn.yanzhou.application.command.*;
+import cn.yanzhou.application.dto.UserView;
+import cn.yanzhou.application.port.in.*;
 import cn.yanzhou.domain.exception.BusinessException;
 import cn.yanzhou.domain.model.*;
 import cn.yanzhou.domain.policy.*;
@@ -14,7 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 
 @Service
-public class AccountService {
+public class AccountService implements AccountUseCase {
   private final AccountRepository repository;
   private final PasswordHasher passwords;
 
@@ -23,15 +25,16 @@ public class AccountService {
     this.passwords = passwords;
   }
 
-  public Account current(String login) {
+  public String loginName(String login) {
     if (login == null) throw new BusinessException(401, "请先登录");
     return repository
         .find(login)
         .filter(Account::active)
+        .map(Account::login)
         .orElseThrow(() -> new BusinessException(401, "账号已停用，请联系管理员"));
   }
 
-  public Account login(LoginCommand command) {
+  public UserView login(LoginCommand command) {
     check(command != null && command.login() != null && command.password() != null, "请输入账号和密码");
     var user = repository.find(command.login());
     check(
@@ -40,27 +43,28 @@ public class AccountService {
             && passwords.matches(
                 command.password(), repository.passwordHash(command.login()).orElse(null)),
         "账号或密码错误，或账号已停用");
-    return user.get();
+    Account account = user.get();
+    return new UserView(
+        account.login(), account.name(), account.role(), account.department(), account.active());
   }
 
   @Transactional
-  public void changePassword(Account actor, PasswordCommand command) {
+  public void changePassword(String actorLogin, PasswordCommand command) {
     validatePassword(command.password());
     check(
-        passwords.matches(command.old(), repository.passwordHash(actor.login()).orElse(null)),
+        passwords.matches(command.old(), repository.passwordHash(actorLogin).orElse(null)),
         "原密码不正确");
-    repository.changePassword(actor.login(), passwords.hash(command.password()));
+    repository.changePassword(actorLogin, passwords.hash(command.password()));
   }
 
   @Transactional
-  public void manage(Account actor, List<UserCommand> commands) {
-    permit(actor.admin());
+  public void manage(String actorLogin, List<UserCommand> commands) {
+    permit(repository.find(actorLogin).filter(Account::active).map(Account::admin).orElse(false));
     check(commands != null && !commands.isEmpty() && commands.size() <= 1000, "每批可处理 1–1000 个账号");
     for (UserCommand command : commands) {
       if (command.active() != null) {
-        permit(!Objects.equals(command.login(), actor.login()));
-        check(Set.of("true", "false").contains(command.active()), "账号启用状态无效");
-        repository.setActive(command.login(), Boolean.parseBoolean(command.active()));
+        permit(!Objects.equals(command.login(), actorLogin));
+        repository.setActive(command.login(), command.active());
       } else
         create(
             command.login(),
@@ -69,6 +73,11 @@ public class AccountService {
             Objects.toString(command.department(), ""),
             command.password());
     }
+  }
+
+  public void createInitialAdministrator(
+      String login, String name, String department, String password) {
+    create(login, name, "A", department, password);
   }
 
   public void create(String login, String name, String role, String department, String password) {
